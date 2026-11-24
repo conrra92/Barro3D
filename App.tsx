@@ -1,45 +1,679 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
 import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  ActivityIndicator,
+  Button,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  GoogleSignin,
+  GoogleSigninButton,
+  isSuccessResponse,
+} from '@react-native-google-signin/google-signin';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  signOut,
+} from '@react-native-firebase/auth';
+import {
+  collection,
+  doc,
+  getFirestore,
+  onSnapshot,
+  setDoc,
+} from '@react-native-firebase/firestore';
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+import AbrirRealidadAumentada from './AbrirRealidadAumentada';
+import UbicacionMuseo from './UbicacionMuseo';
 
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
+const FOTOS_AR = {
+  'arbol-de-la-vida': require('./assets/artesanias/arbol-de-la-vida.jpg'),
+  luna: require('./assets/artesanias/luna.jpg'),
+  sol: require('./assets/artesanias/sol.jpg'),
+  tlanchana: require('./assets/artesanias/tlanchana.jpg'),
+};
+
+type PiezaAR = keyof typeof FOTOS_AR;
+
+function identificarPiezaAR(id: string, nombre: string): PiezaAR | undefined {
+  const aliases: Record<string, PiezaAR> = {
+    'arbol-de-la-vida': 'arbol-de-la-vida',
+    'arbol-de-la-vida-tradicional': 'arbol-de-la-vida',
+    luna: 'luna',
+    'luna-de-barro': 'luna',
+    sol: 'sol',
+    'sol-de-barro': 'sol',
+    tlanchana: 'tlanchana',
+    'tlanchana-de-barro': 'tlanchana',
+    tlan: 'tlanchana',
+  };
+  for (const texto of [id, nombre]) {
+    const clave = texto
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-');
+    if (Object.hasOwn(aliases, clave)) {
+      return aliases[clave];
+    }
+  }
 }
+const COLOR_BOTON = '#9B4429';
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+const configuracionFirebase: {
+  client: {
+    client_info: { android_client_info?: { package_name: string } };
+    oauth_client?: { client_type: number; client_id: string }[];
+  }[];
+} = require('./android/app/google-services.json');
+const clienteGoogleWeb = configuracionFirebase.client
+  .find(
+    cliente =>
+      cliente.client_info.android_client_info?.package_name === 'com.barro3d',
+  )
+  ?.oauth_client?.find(cliente => cliente.client_type === 3)?.client_id;
+
+const erroresAcceso: Record<string, string> = {
+  'auth/network-request-failed':
+    'Revisa tu conexión a internet e inténtalo de nuevo.',
+  'auth/invalid-email': 'Escribe un correo electrónico válido.',
+  'auth/email-already-in-use': 'Ya existe una cuenta con ese correo.',
+  'auth/weak-password': 'Elige una contraseña más segura.',
+  'auth/operation-not-allowed':
+    'Este método de acceso todavía no está habilitado.',
+  'auth/account-exists-with-different-credential':
+    'Ese correo ya está asociado a otro método de acceso.',
+};
+
+type Sesion = {
+  uid: string;
+  correo: string;
+};
+
+type FichaArtesania = {
+  id: string;
+  nombre: string;
+  historia: string;
+  sala: string;
+  imagenUrl?: string;
+  piezaAR?: PiezaAR;
+};
+
+type Favorito = {
+  guardado: boolean;
+  pendiente: boolean;
+};
+
+function VistaArtesania({
+  uid,
+  ficha,
+}: {
+  uid: string;
+  ficha: FichaArtesania;
+}) {
+  const [favorito, setFavorito] = useState<Favorito | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [errorFavorito, setErrorFavorito] = useState('');
+  const [imagenFallida, setImagenFallida] = useState<string>();
+  const fotoLocal = ficha.piezaAR ? FOTOS_AR[ficha.piezaAR] : undefined;
+  const url = ficha.imagenUrl;
+  const foto = url && url !== imagenFallida ? { uri: url } : fotoLocal;
+
+  useEffect(() => {
+    const referencia = doc(
+      getFirestore(),
+      'usuarios',
+      uid,
+      'favoritos',
+      ficha.id,
+    );
+
+    return onSnapshot(
+      referencia,
+      { includeMetadataChanges: true },
+      documento => {
+        setFavorito({
+          guardado: documento.data()?.guardado === true,
+          pendiente: documento.metadata.hasPendingWrites,
+        });
+      },
+      error => {
+        console.warn('Error al leer el favorito:', error.message);
+        setErrorFavorito('No se pudo consultar tu favorito.');
+      },
+    );
+  }, [uid, ficha.id]);
+
+  async function guardarFavorito() {
+    setGuardando(true);
+    setErrorFavorito('');
+
+    try {
+      const referencia = doc(
+        getFirestore(),
+        'usuarios',
+        uid,
+        'favoritos',
+        ficha.id,
+      );
+
+      await setDoc(referencia, { guardado: true });
+    } catch (error) {
+      console.warn('Error al guardar el favorito:', error);
+      setErrorFavorito('No se pudo guardar el favorito.');
+    } finally {
+      setGuardando(false);
+    }
+  }
 
   return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
+    <View style={styles.ficha}>
+      <Text style={styles.texto}>{ficha.sala}</Text>
+      <Text style={styles.subtitulo}>{ficha.nombre}</Text>
+      {foto ? (
+        <Image
+          accessibilityLabel={'Foto de ' + ficha.nombre}
+          source={foto}
+          resizeMode="contain"
+          style={styles.fotoArtesania}
+          onError={() => setImagenFallida(url)}
+        />
+      ) : null}
+      <Text style={styles.texto}>
+        {ficha.historia ||
+          'La historia de esta pieza todavía no está disponible.'}
+      </Text>
+
+      {ficha.piezaAR ? <AbrirRealidadAumentada /> : null}
+
+      <Button
+        title={
+          favorito?.guardado ? 'Guardado en favoritos' : 'Guardar favorito'
+        }
+        color={COLOR_BOTON}
+        disabled={!favorito || favorito.guardado || guardando}
+        onPress={guardarFavorito}
       />
+      {favorito?.pendiente ? (
+        <Text style={styles.texto}>Pendiente de sincronizar</Text>
+      ) : null}
+      {errorFavorito ? <Text style={styles.error}>{errorFavorito}</Text> : null}
     </View>
   );
 }
 
+function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
+  const [artesanias, setArtesanias] = useState<FichaArtesania[]>([]);
+  const [estadoCatalogo, setEstadoCatalogo] = useState('Cargando artesanías…');
+  const [idSeleccionado, setIdSeleccionado] = useState<string | null>(null);
+
+  useEffect(() => {
+    const catalogo = collection(getFirestore(), 'artesanias');
+
+    return onSnapshot(
+      catalogo,
+      { includeMetadataChanges: true },
+      snapshot => {
+        const piezas = snapshot.docs.flatMap(documento => {
+          const datos = documento.data();
+          const nombre =
+            typeof datos.nombre === 'string' ? datos.nombre.trim() : '';
+
+          if (!nombre) {
+            return [];
+          }
+
+          const sala =
+            typeof datos.sala === 'number'
+              ? 'Sala ' + datos.sala
+              : typeof datos.sala === 'string'
+              ? datos.sala.trim()
+              : '';
+
+          const numeroSala = /^(?:sala\s*)?(\d+)$/i.exec(sala)?.[1];
+
+          return [
+            {
+              id: documento.id,
+              nombre,
+              piezaAR: identificarPiezaAR(documento.id, nombre),
+              imagenUrl:
+                typeof datos.imagenUrl === 'string' &&
+                /^https:\/\//i.test(datos.imagenUrl.trim())
+                  ? datos.imagenUrl.trim()
+                  : undefined,
+              historia:
+                typeof datos.historia === 'string' ? datos.historia.trim() : '',
+              sala: numeroSala
+                ? 'Sala ' + Number(numeroSala)
+                : sala || 'Sin sala asignada',
+            },
+          ];
+        });
+
+        setArtesanias(piezas);
+        setEstadoCatalogo(
+          piezas.length
+            ? ''
+            : snapshot.metadata.fromCache
+            ? 'Todavía no hay artesanías guardadas en este teléfono.'
+            : 'Todavía no hay artesanías disponibles.',
+        );
+      },
+      error => {
+        console.warn('Error al leer el catálogo:', error.message);
+        setEstadoCatalogo('No se pudo consultar el catálogo.');
+      },
+    );
+  }, []);
+
+  if (idSeleccionado) {
+    const ficha = artesanias.find(pieza => pieza.id === idSeleccionado);
+    return (
+      <>
+        <Button
+          title="Volver al mapa"
+          color={COLOR_BOTON}
+          onPress={() => setIdSeleccionado(null)}
+        />
+        {ficha ? (
+          <VistaArtesania key={ficha.id} uid={sesion.uid} ficha={ficha} />
+        ) : (
+          <Text style={styles.texto}>Esta ficha ya no está disponible.</Text>
+        )}
+      </>
+    );
+  }
+
+  const salas = new Map<string, FichaArtesania[]>();
+  for (const pieza of artesanias) {
+    const piezasSala = salas.get(pieza.sala);
+    if (piezasSala) {
+      piezasSala.push(pieza);
+    } else {
+      salas.set(pieza.sala, [pieza]);
+    }
+  }
+
+  return (
+    <>
+      <Text style={styles.subtitulo}>Mapa del museo</Text>
+      {estadoCatalogo ? (
+        <Text style={styles.texto}>{estadoCatalogo}</Text>
+      ) : null}
+      {[...salas]
+        .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+        .map(([sala, piezas]) => (
+          <View key={sala} style={styles.plano}>
+            <Text style={styles.subtitulo}>{sala}</Text>
+            {piezas
+              .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+              .map(pieza => (
+                <Button
+                  key={pieza.id}
+                  title={pieza.nombre}
+                  color={COLOR_BOTON}
+                  onPress={() => setIdSeleccionado(pieza.id)}
+                />
+              ))}
+          </View>
+        ))}
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <PantallaBarro3D />
+    </SafeAreaProvider>
+  );
+}
+
+function PantallaBarro3D() {
+  const [perfilAbierto, setPerfilAbierto] = useState(false);
+  const [correo, setCorreo] = useState('');
+  const [contrasena, setContrasena] = useState('');
+  const [confirmacion, setConfirmacion] = useState('');
+  const [registro, setRegistro] = useState(false);
+  const [sesion, setSesion] = useState<Sesion | null>(null);
+  const [iniciando, setIniciando] = useState(true);
+  const [ocupado, setOcupado] = useState(false);
+  const [mensaje, setMensaje] = useState('');
+
+  useEffect(() => {
+    return onAuthStateChanged(getAuth(), usuario => {
+      setSesion(
+        usuario ? { uid: usuario.uid, correo: usuario.email ?? '' } : null,
+      );
+      setIniciando(false);
+    });
+  }, []);
+
+  function cambiarModo() {
+    setRegistro(modo => !modo);
+    setContrasena('');
+    setConfirmacion('');
+    setMensaje('');
+  }
+
+  async function enviarCorreo() {
+    setMensaje('');
+    const email = correo.trim();
+
+    if (!email || !contrasena) {
+      setMensaje('Escribe tu correo y contraseña.');
+      return;
+    }
+    if (registro && contrasena.length < 6) {
+      setMensaje('Usa al menos 6 caracteres en la contraseña.');
+      return;
+    }
+    if (registro && contrasena !== confirmacion) {
+      setMensaje('Las contraseñas no coinciden.');
+      return;
+    }
+
+    setOcupado(true);
+    try {
+      const autenticar = registro
+        ? createUserWithEmailAndPassword
+        : signInWithEmailAndPassword;
+      await autenticar(getAuth(), email, contrasena);
+      setContrasena('');
+      setConfirmacion('');
+      setRegistro(false);
+    } catch (error) {
+      const codigo = (error as { code?: string }).code ?? '';
+      setMensaje(
+        erroresAcceso[codigo] ??
+          (registro
+            ? 'No se pudo crear la cuenta. Inténtalo de nuevo.'
+            : 'No se pudo iniciar sesión. Revisa el correo y la contraseña.'),
+      );
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function entrarConGoogle() {
+    setMensaje('');
+    if (!clienteGoogleWeb) {
+      setMensaje('El acceso con Google aún no está habilitado para Barro3D.');
+      return;
+    }
+
+    setOcupado(true);
+    try {
+      GoogleSignin.configure({ webClientId: clienteGoogleWeb });
+      await GoogleSignin.hasPlayServices({
+        showPlayServicesUpdateDialog: true,
+      });
+      const resultado = await GoogleSignin.signIn();
+      if (!isSuccessResponse(resultado)) {
+        return;
+      }
+      const token = resultado.data.idToken;
+      if (!token) {
+        setMensaje('Google no pudo validar la cuenta. Inténtalo de nuevo.');
+        return;
+      }
+      await signInWithCredential(
+        getAuth(),
+        GoogleAuthProvider.credential(token),
+      );
+      setContrasena('');
+      setConfirmacion('');
+      setRegistro(false);
+    } catch (error) {
+      const codigo = (error as { code?: string }).code ?? '';
+      setMensaje(
+        erroresAcceso[codigo] ?? 'No se pudo iniciar sesión con Google.',
+      );
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function cerrarSesion() {
+    setMensaje('');
+    try {
+      const auth = getAuth();
+      const usaGoogle = auth.currentUser?.providerData.some(
+        proveedor => proveedor.providerId === 'google.com',
+      );
+      await signOut(auth);
+      if (usaGoogle) {
+        await GoogleSignin.signOut().catch(() => undefined);
+      }
+      setPerfilAbierto(false);
+    } catch {
+      setMensaje('No se pudo cerrar la sesión. Inténtalo de nuevo.');
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.fondo}>
+      <View style={styles.encabezado}>
+        <Text style={styles.titulo}>Barro3D</Text>
+
+        {sesion ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Perfil de usuario"
+            accessibilityState={{ expanded: perfilAbierto }}
+            onPress={() => setPerfilAbierto(abierto => !abierto)}
+            style={styles.avatar}
+          >
+            <View style={styles.avatarCabeza} />
+            <View style={styles.avatarCuerpo} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {sesion && perfilAbierto ? (
+        <View style={styles.perfil}>
+          <Text style={styles.subtitulo}>Mi cuenta</Text>
+          <Text style={styles.texto}>Correo electrónico</Text>
+          <Text style={styles.texto}>{sesion.correo}</Text>
+          <UbicacionMuseo />
+          <Button
+            title="Cerrar sesión"
+            color={COLOR_BOTON}
+            onPress={cerrarSesion}
+          />
+        </View>
+      ) : null}
+
+      <ScrollView
+        contentContainerStyle={styles.pantalla}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.texto}>Descubre las artesanías de Metepec</Text>
+
+        {iniciando ? (
+          <ActivityIndicator color={COLOR_BOTON} />
+        ) : sesion ? (
+          <RecorridoMuseo key={sesion.uid} sesion={sesion} />
+        ) : (
+          <>
+            <Text style={styles.subtitulo}>
+              {registro ? 'Crea tu cuenta' : 'Inicia sesión'}
+            </Text>
+            <TextInput
+              accessibilityLabel="Correo electrónico"
+              placeholder="Correo electrónico"
+              placeholderTextColor="#74665E"
+              style={styles.campo}
+              value={correo}
+              onChangeText={setCorreo}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TextInput
+              accessibilityLabel="Contraseña"
+              placeholder="Contraseña"
+              placeholderTextColor="#74665E"
+              style={styles.campo}
+              value={contrasena}
+              onChangeText={setContrasena}
+              secureTextEntry
+            />
+            {registro ? (
+              <TextInput
+                accessibilityLabel="Confirma tu contraseña"
+                placeholder="Confirma tu contraseña"
+                placeholderTextColor="#74665E"
+                style={styles.campo}
+                value={confirmacion}
+                onChangeText={setConfirmacion}
+                secureTextEntry
+              />
+            ) : null}
+            <Button
+              title={
+                ocupado
+                  ? 'Espera…'
+                  : registro
+                  ? 'Registrarme'
+                  : 'Iniciar sesión'
+              }
+              color={COLOR_BOTON}
+              disabled={ocupado}
+              onPress={enviarCorreo}
+            />
+            <Button
+              title={registro ? 'Ya tengo una cuenta' : 'Crear cuenta'}
+              color={COLOR_BOTON}
+              disabled={ocupado}
+              onPress={cambiarModo}
+            />
+            <GoogleSigninButton
+              accessibilityLabel="Iniciar sesión con Google"
+              size={GoogleSigninButton.Size.Wide}
+              color={GoogleSigninButton.Color.Light}
+              style={{ width: '100%', height: 52 }}
+              disabled={ocupado}
+              onPress={entrarConGoogle}
+            />
+          </>
+        )}
+
+        {mensaje ? <Text style={styles.error}>{mensaje}</Text> : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
+  fondo: {
     flex: 1,
+    backgroundColor: '#FFF7ED',
+  },
+  encabezado: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#F3DFCe',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  avatarCabeza: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#612D1C',
+  },
+  avatarCuerpo: {
+    width: 19,
+    height: 10,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+    backgroundColor: '#612D1C',
+  },
+  perfil: {
+    alignSelf: 'flex-end',
+    marginHorizontal: 24,
+    padding: 16,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#B79B8C',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  pantalla: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 24,
+    gap: 16,
+  },
+  titulo: {
+    fontSize: 36,
+    fontWeight: '700',
+    color: '#612D1C',
+  },
+  subtitulo: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#612D1C',
+  },
+  texto: {
+    fontSize: 16,
+    color: '#49332C',
+  },
+  campo: {
+    borderWidth: 1,
+    borderColor: '#B79B8C',
+    borderRadius: 8,
+    padding: 12,
+    color: '#30211A',
+    backgroundColor: '#FFFFFF',
+  },
+  fotoArtesania: {
+    width: '100%',
+    height: 220,
+    borderRadius: 10,
+    backgroundColor: '#FFF7ED',
+  },
+  ficha: {
+    padding: 16,
+    gap: 8,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  plano: {
+    minHeight: 180,
+    padding: 16,
+    gap: 16,
+    justifyContent: 'space-between',
+    borderWidth: 2,
+    borderColor: '#B79B8C',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  error: {
+    color: '#9A201B',
   },
 });
-
-export default App;

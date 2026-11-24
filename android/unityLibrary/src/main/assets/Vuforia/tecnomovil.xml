@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QCARConfig>
+  <Tracking>
+    <ImageTarget name="tlan" size="0.100000 0.133333" />
+    <ImageTarget name="luna" size="0.100000 0.177813" />
+    <ImageTarget name="sol" size="0.100000 0.100000" />
+    <ImageTarget name="arbol_de_la_vida" size="0.100000 0.126700" />
+    <ImageTarget name="mustang" size="5.000000 5.000000" />
+    <ImageTarget name="conejo" size="5.000000 6.666667" />
+  </Tracking>
+</QCARConfig>
