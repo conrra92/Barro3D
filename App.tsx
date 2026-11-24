@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import BotonRedondo from './BotonRedondo';
 import {
   ActivityIndicator,
-  Button,
   Image,
   Pressable,
   ScrollView,
@@ -69,7 +69,8 @@ function identificarPiezaAR(id: string, nombre: string): PiezaAR | undefined {
     }
   }
 }
-const COLOR_BOTON = '#9B4429';
+const COLOR_BOTON = '#781B3A';
+const LOGO = require('./assets/barro3d-logo.png');
 
 const configuracionFirebase: {
   client: {
@@ -197,7 +198,7 @@ function VistaArtesania({
 
       {ficha.piezaAR ? <AbrirRealidadAumentada /> : null}
 
-      <Button
+      <BotonRedondo
         title={
           favorito?.guardado ? 'Guardado en favoritos' : 'Guardar favorito'
         }
@@ -282,7 +283,7 @@ function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
     const ficha = artesanias.find(pieza => pieza.id === idSeleccionado);
     return (
       <>
-        <Button
+        <BotonRedondo
           title="Volver al mapa"
           color={COLOR_BOTON}
           onPress={() => setIdSeleccionado(null)}
@@ -308,7 +309,14 @@ function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
 
   return (
     <>
-      <Text style={styles.subtitulo}>Mapa del museo</Text>
+      <View style={styles.introMuseo}>
+        <Text style={styles.tituloMuseo} accessibilityRole="header">
+          Mapa del museo
+        </Text>
+        <Text style={styles.textoMuseo}>
+          Elige una pieza para conocer su historia.
+        </Text>
+      </View>
       {estadoCatalogo ? (
         <Text style={styles.texto}>{estadoCatalogo}</Text>
       ) : null}
@@ -316,16 +324,25 @@ function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
         .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
         .map(([sala, piezas]) => (
           <View key={sala} style={styles.plano}>
-            <Text style={styles.subtitulo}>{sala}</Text>
+            <Text style={styles.tituloSala} accessibilityRole="header">
+              {sala}
+            </Text>
             {piezas
               .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
               .map(pieza => (
-                <Button
+                <Pressable
                   key={pieza.id}
-                  title={pieza.nombre}
-                  color={COLOR_BOTON}
+                  accessibilityRole="button"
+                  accessibilityLabel={pieza.nombre}
+                  android_ripple={{ color: '#F2DFE2' }}
+                  style={styles.filaPieza}
                   onPress={() => setIdSeleccionado(pieza.id)}
-                />
+                >
+                  <Text style={styles.nombrePieza}>{pieza.nombre}</Text>
+                  <Text style={styles.flechaPieza} accessible={false}>
+                    ›
+                  </Text>
+                </Pressable>
               ))}
           </View>
         ))}
@@ -466,7 +483,12 @@ function PantallaBarro3D() {
   return (
     <SafeAreaView style={styles.fondo}>
       <View style={styles.encabezado}>
-        <Text style={styles.titulo}>Barro3D</Text>
+        <View style={styles.marca}>
+          <Image source={LOGO} style={styles.logo} />
+          <Text style={styles.titulo} accessibilityRole="header">
+            Barro3D
+          </Text>
+        </View>
 
         {sesion ? (
           <Pressable
@@ -488,7 +510,7 @@ function PantallaBarro3D() {
           <Text style={styles.texto}>Correo electrónico</Text>
           <Text style={styles.texto}>{sesion.correo}</Text>
           <UbicacionMuseo />
-          <Button
+          <BotonRedondo
             title="Cerrar sesión"
             color={COLOR_BOTON}
             onPress={cerrarSesion}
@@ -497,10 +519,20 @@ function PantallaBarro3D() {
       ) : null}
 
       <ScrollView
-        contentContainerStyle={styles.pantalla}
+        contentContainerStyle={[
+          styles.pantalla,
+          !sesion && styles.pantallaAcceso,
+        ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.texto}>Descubre las artesanías de Metepec</Text>
+        {sesion ? null : (
+          <View style={styles.portada}>
+            <Image source={LOGO} style={styles.logoPortada} />
+            <Text style={styles.textoPortada}>
+              Descubre las artesanías de Metepec
+            </Text>
+          </View>
+        )}
 
         {iniciando ? (
           <ActivityIndicator color={COLOR_BOTON} />
@@ -542,7 +574,7 @@ function PantallaBarro3D() {
                 secureTextEntry
               />
             ) : null}
-            <Button
+            <BotonRedondo
               title={
                 ocupado
                   ? 'Espera…'
@@ -554,20 +586,22 @@ function PantallaBarro3D() {
               disabled={ocupado}
               onPress={enviarCorreo}
             />
-            <Button
+            <BotonRedondo
               title={registro ? 'Ya tengo una cuenta' : 'Crear cuenta'}
               color={COLOR_BOTON}
               disabled={ocupado}
               onPress={cambiarModo}
             />
-            <GoogleSigninButton
-              accessibilityLabel="Iniciar sesión con Google"
-              size={GoogleSigninButton.Size.Wide}
-              color={GoogleSigninButton.Color.Light}
-              style={{ width: '100%', height: 52 }}
-              disabled={ocupado}
-              onPress={entrarConGoogle}
-            />
+            <View style={styles.botonGoogle}>
+              <GoogleSigninButton
+                accessibilityLabel="Iniciar sesión con Google"
+                size={GoogleSigninButton.Size.Icon}
+                color={GoogleSigninButton.Color.Light}
+                style={{ width: 52, height: 52 }}
+                disabled={ocupado}
+                onPress={entrarConGoogle}
+              />
+            </View>
           </>
         )}
 
@@ -580,8 +614,39 @@ function PantallaBarro3D() {
 const styles = StyleSheet.create({
   fondo: {
     flex: 1,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: '#F7EEE3',
   },
+  marca: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  logo: { width: 48, height: 48, borderRadius: 12 },
+  portada: { alignItems: 'center', gap: 14, marginBottom: 8 },
+  logoPortada: { width: 120, height: 120, borderRadius: 26 },
+  textoPortada: { color: '#61473E', fontSize: 16, textAlign: 'center' },
+  introMuseo: {
+    backgroundColor: '#781B3A',
+    borderRadius: 22,
+    padding: 22,
+    gap: 6,
+  },
+  tituloMuseo: { color: '#FFF8EB', fontSize: 28, fontWeight: '700' },
+  textoMuseo: { color: '#FAE0CF', fontSize: 15, lineHeight: 22 },
+  tituloSala: { color: '#781B3A', fontSize: 21, fontWeight: '700' },
+  filaPieza: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    paddingHorizontal: 12,
+    gap: 10,
+    borderRadius: 12,
+    backgroundColor: '#FAF2EA',
+    overflow: 'hidden',
+  },
+  nombrePieza: { flex: 1, color: '#392622', fontSize: 16, fontWeight: '600' },
+  flechaPieza: { color: '#781B3A', fontSize: 25 },
   encabezado: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -593,7 +658,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#F3DFCe',
+    backgroundColor: '#F3DDCA',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
@@ -625,14 +690,22 @@ const styles = StyleSheet.create({
   },
   pantalla: {
     flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
+    padding: 20,
     gap: 16,
   },
+  botonGoogle: {
+    alignSelf: 'center',
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+  },
+  pantallaAcceso: {
+    justifyContent: 'center',
+  },
   titulo: {
-    fontSize: 36,
-    fontWeight: '700',
-    color: '#612D1C',
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#781B3A',
   },
   subtitulo: {
     fontSize: 24,
@@ -664,14 +737,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   plano: {
-    minHeight: 180,
     padding: 16,
-    gap: 16,
-    justifyContent: 'space-between',
-    borderWidth: 2,
-    borderColor: '#B79B8C',
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#E8D4BF',
+    borderRadius: 18,
+    backgroundColor: '#FFFCF8',
   },
   error: {
     color: '#9A201B',

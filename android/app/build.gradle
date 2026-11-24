@@ -6,7 +6,12 @@ apply plugin: 'com.google.gms.google-services'
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
+def barroStandalone = providers.gradleProperty('barroStandalone').map { it.toBoolean() }.getOrElse(false)
+
 react {
+    if (barroStandalone) {
+        debuggableVariants = []
+    }
     /* Folders */
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
     // root = file("../../")
@@ -84,6 +89,7 @@ android {
     namespace "com.barro3d"
     defaultConfig {
         applicationId "com.barro3d"
+        buildConfigField "boolean", "BARRO_STANDALONE", barroStandalone.toString()
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
+import BotonRedondo from './BotonRedondo';
 import {
   Alert,
-  Button,
   Linking,
   NativeModules,
   PermissionsAndroid,
@@ -57,9 +57,9 @@ export default function AbrirRealidadAumentada() {
   }
 
   return (
-    <Button
+    <BotonRedondo
       title={abriendo ? 'Abriendo cámara…' : 'Ver en 3D'}
-      color="#9B4429"
+      color="#781B3A"
       disabled={abriendo}
       onPress={abrir}
     />

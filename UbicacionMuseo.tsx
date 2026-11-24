@@ -1,5 +1,6 @@
-import React, {useState} from 'react';
-import {Button, PermissionsAndroid, Text, View} from 'react-native';
+import React, { useState } from 'react';
+import BotonRedondo from './BotonRedondo';
+import { PermissionsAndroid, Text, View } from 'react-native';
 import Geolocation from '@react-native-community/geolocation';
 
 export default function UbicacionMuseo() {
@@ -10,7 +11,7 @@ export default function UbicacionMuseo() {
     setBuscando(true);
     setMensaje('');
 
-    const {ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION} =
+    const { ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION } =
       PermissionsAndroid.PERMISSIONS;
 
     try {
@@ -27,8 +28,8 @@ export default function UbicacionMuseo() {
         return;
       }
 
-      const {coords} = await new Promise<{
-        coords: {latitude: number; longitude: number};
+      const { coords } = await new Promise<{
+        coords: { latitude: number; longitude: number };
       }>((resolve, reject) => {
         Geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: precisa,
@@ -53,15 +54,15 @@ export default function UbicacionMuseo() {
   }
 
   return (
-    <View style={{gap: 8}}>
-      <Button
+    <View style={{ gap: 8 }}>
+      <BotonRedondo
         title={buscando ? 'Buscando ubicación…' : 'Ver mi ubicación'}
-        color="#9B4429"
+        color="#781B3A"
         disabled={buscando}
         onPress={verUbicacion}
       />
       {mensaje ? (
-        <Text accessibilityLiveRegion="polite" style={{color: '#49332C'}}>
+        <Text accessibilityLiveRegion="polite" style={{ color: '#49332C' }}>
           {mensaje}
         </Text>
       ) : null}

@@ -68,6 +68,7 @@ struct List_1_t4B77DB8D00EC6CC4705EB5F2FCC506472734EA72;
 struct List_1_t67A1600A303BB89506DFD21B59687088B7E0675B;
 struct List_1_t9209B29AC606399207E97BDCD817DEA5B6C63CA5;
 struct List_1_t09F8990ACE8783E311B473B0090859BA9C00FC2A;
+struct List_1_t47E8D4829424FED462261BCCC629F78297DD8AF9;
 struct List_1_t08DDDF84D3AEA5E13828BE225CE2A4720A7CFB64;
 struct List_1_tA1547550E5FBA50050B20DA74245C38434654EE8;
 struct UnityEvent_2_tCC536E0AE4B14F478AC9C9A5D933553FC9446F9C;
@@ -151,6 +152,7 @@ struct IUnityRenderPipeline_t240F34EC160B1B64D583CB3639F44C7252847BAA;
 struct IUnityRuntimeCompiledFacade_t8A7BC7E50A934EC81E388AE86047FBC79665B559;
 struct IUnityXRBridge_t82CDFE062A2D07461F79D7C2DAC7C274F031D44E;
 struct IXmlLineInfo_tDD8332CE7D244FDA50A6C5744D7EAEC4A6CCBF05;
+struct ImageTargetBehaviour_t014481FC6A8B819C2BCE7922BA6BD53E1B23F120;
 struct InputAction_t1B550AD2B55AF322AFB53CD28DA64081220D01CD;
 struct InputActionAsset_tF217AC5223B4AAA46EBCB44B33E9259FB117417D;
 struct InputActionMap_tFCE82E0E014319D4DED9F8962B06655DD0420A09;
@@ -201,6 +203,7 @@ struct PCMReaderCallback_t3396D9613664F0AFF65FB91018FD0F901CC16F1E;
 struct PCMSetPositionCallback_t8D7135A2FB40647CAEC93F5254AD59E18DEB6072;
 struct SampleFramesHandler_tFE84FF9BBCEFB880D46227188F375BEF680AAA30;
 struct AudioConfigurationChangeHandler_tE071B0CBA3B3A77D3E41F5FCB65B4017885B3177;
+struct Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC;
 struct WillRenderCanvases_tA4A6E66DBA797DCB45B995DBA449A9D1D80D0FBC;
 struct PoseLerp_tA3B51FF5F96C432EC7B9A2A66E842D17D2EB3FB0;
 struct PoseSmoother_t0FFFF1978A09252AD89E6E444613B95F9E1D59E8;
@@ -2690,6 +2693,16 @@ struct JStringBinding_t9B40246176FCFF5ECDCFADB38CEDA9A027ECAC74_marshaled_com
 	int32_t ___length;
 	int32_t ___ownsRef;
 };
+struct Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC  : public RuntimeObject
+{
+	ImageTargetBehaviour_t014481FC6A8B819C2BCE7922BA6BD53E1B23F120* ___Target;
+	Transform_tB27202C6F4E36D225EE28A13E4D662BF99785DB1* ___Transform;
+	Vector3_t24C512C7B96BBABAD472002D0BA2BDA40A5A80B2 ___Escala;
+	Quaternion_tDA59F214EF07D7700B26E40E562F267AF7306974 ___Rotacion;
+	float ___Zoom;
+	float ___Giro;
+	float ___Inclinacion;
+};
 struct GetBytesMode_t10F7F6AF54F643F5F547BAA25748B942F70EF3BB 
 {
 	int32_t ___value__;
@@ -4512,6 +4525,15 @@ struct BarcodeOutlineBehaviour_tD2D00CA339A4AD47C9D37A55BB4BC8F124F12577  : publ
 	GameObjectU5BU5D_tFF67550DFCE87096D7A3734EA15B75896B2722CF* ___mLines;
 	GameObjectU5BU5D_tFF67550DFCE87096D7A3734EA15B75896B2722CF* ___mCorners;
 };
+struct Barro3DGestos_tD272B7EB97AC3C280F6DA6241E672EEFE7C4E24F  : public MonoBehaviour_t532A11E69716D348D8AA7F854AFCBFCB8AD17F71
+{
+	List_1_t47E8D4829424FED462261BCCC629F78297DD8AF9* ___modelos;
+	Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC* ___actual;
+	int32_t ___primerDedo;
+	int32_t ___segundoDedo;
+	Vector2_t1FD6F485C871E832B347AB2DC8CBA08B739D8DF7 ___posicionAnterior;
+	float ___distanciaAnterior;
+};
 struct BoundingBoxRenderer_t61FCA050F80DA1E192E3C1CF427D1A9A4FC5A767  : public MonoBehaviour_t532A11E69716D348D8AA7F854AFCBFCB8AD17F71
 {
 	Material_t18053F08F347D0DCA5E1140EC7EC4533DD8A14E3* ___mLineMaterial;
@@ -6033,18 +6055,24 @@ IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9497[13] =
 IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9498[9] = 
 {
 	static_cast<int32_t>(sizeof(RuntimeObject)),0,0,0,0,0,0,0,0,};
-IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9504[1] = 
+IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9504[7] = 
 {
-	0,};
+	static_cast<int32_t>(offsetof(Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC, ___Target)),static_cast<int32_t>(offsetof(Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC, ___Transform)),static_cast<int32_t>(offsetof(Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC, ___Escala)),static_cast<int32_t>(offsetof(Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC, ___Rotacion)),static_cast<int32_t>(offsetof(Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC, ___Zoom)),static_cast<int32_t>(offsetof(Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC, ___Giro)),static_cast<int32_t>(offsetof(Modelo_t6921A6F24CAED0084E02C8F21A0C144A95E7EDCC, ___Inclinacion)),};
+IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9505[6] = 
+{
+	static_cast<int32_t>(offsetof(Barro3DGestos_tD272B7EB97AC3C280F6DA6241E672EEFE7C4E24F, ___modelos)),static_cast<int32_t>(offsetof(Barro3DGestos_tD272B7EB97AC3C280F6DA6241E672EEFE7C4E24F, ___actual)),static_cast<int32_t>(offsetof(Barro3DGestos_tD272B7EB97AC3C280F6DA6241E672EEFE7C4E24F, ___primerDedo)),static_cast<int32_t>(offsetof(Barro3DGestos_tD272B7EB97AC3C280F6DA6241E672EEFE7C4E24F, ___segundoDedo)),static_cast<int32_t>(offsetof(Barro3DGestos_tD272B7EB97AC3C280F6DA6241E672EEFE7C4E24F, ___posicionAnterior)),static_cast<int32_t>(offsetof(Barro3DGestos_tD272B7EB97AC3C280F6DA6241E672EEFE7C4E24F, ___distanciaAnterior)),};
 IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9506[1] = 
 {
-	static_cast<int32_t>(offsetof(DataContractAttribute_tD065D7D14CC8AA548815166AB8B8210D1B3C699F, ___isReference)),};
-IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9507[4] = 
-{
-	static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___name)),static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___order)),static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___isRequired)),static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___emitDefaultValue)),};
+	0,};
 IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9508[1] = 
 {
+	static_cast<int32_t>(offsetof(DataContractAttribute_tD065D7D14CC8AA548815166AB8B8210D1B3C699F, ___isReference)),};
+IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9509[4] = 
+{
+	static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___name)),static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___order)),static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___isRequired)),static_cast<int32_t>(offsetof(DataMemberAttribute_t8AE446BE9032B9BC8E7B2EDC785F5C6FA0E5BB73, ___emitDefaultValue)),};
+IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9510[1] = 
+{
 	static_cast<int32_t>(offsetof(EnumMemberAttribute_t65B5E85E642C96791DD6AE5EAD0276350954126F, ___value)),};
-IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9513[4] = 
+IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable9515[4] = 
 {
 	static_cast<int32_t>(sizeof(RuntimeObject)),0,0,0,};
