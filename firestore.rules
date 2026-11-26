@@ -1,0 +1,62 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function correoDeSala() {
+      return autenticado()
+        && request.auth.token.get('email', '') is string
+        && request.auth.token.get('email', '').lower().matches('.+@adminsala[.]com');
+    }
+
+    function coincideSalaNumerica(sala, numero) {
+      let etiqueta = string(numero);
+      return sala in [numero, etiqueta, 'Sala ' + etiqueta, 'sala ' + etiqueta, 'SALA ' + etiqueta];
+    }
+
+    function coincideSala(sala, asignada) {
+      let etiqueta = string(asignada).lower().replace('^[[:space:]]+|[[:space:]]+$', '');
+      let digitos = etiqueta.replace('^sala[[:space:]]*', '');
+      return sala == asignada
+        || (digitos.matches('[0-9]{1,9}') && coincideSalaNumerica(sala, int(digitos)));
+    }
+
+    function administra(sala) {
+      return correoDeSala()
+        && coincideSala(sala, get(/databases/$(database)/documents/administradoresSala/$(request.auth.uid)).data.sala);
+    }
+
+    function visitasPrevias() {
+      let visitas = resource.data.get('visitas', 0);
+      return visitas is number ? visitas : 0;
+    }
+
+    match /administradoresSala/{uid} {
+      allow get: if correoDeSala() && request.auth.uid == uid;
+    }
+
+    match /artesanias/{artesaniaId} {
+      allow read: if autenticado() && resource.data.visible == true;
+      allow read: if administra(resource.data.sala);
+
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visible'])
+        && request.resource.data.visible is bool
+        && administra(resource.data.sala);
+
+      allow update: if autenticado() && !correoDeSala() && resource.data.visible == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visitas'])
+        && request.resource.data.visitas is number
+        && request.resource.data.visitas == visitasPrevias() + 1;
+    }
+
+    match /usuarios/{uid}/favoritos/{artesaniaId} {
+      allow read: if autenticado() && request.auth.uid == uid;
+      allow create, update: if autenticado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['guardado'])
+        && request.resource.data.guardado is bool;
+    }
+  }
+}

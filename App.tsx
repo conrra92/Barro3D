@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -29,8 +30,12 @@ import {
   collection,
   doc,
   getFirestore,
+  increment,
   onSnapshot,
+  query,
   setDoc,
+  updateDoc,
+  where,
 } from '@react-native-firebase/firestore';
 
 import AbrirRealidadAumentada from './AbrirRealidadAumentada';
@@ -97,6 +102,8 @@ const erroresAcceso: Record<string, string> = {
     'Ese correo ya está asociado a otro método de acceso.',
 };
 
+const esCorreoDeSala = (correo: string) => /@adminsala\.com$/i.test(correo);
+
 type Sesion = {
   uid: string;
   correo: string;
@@ -109,6 +116,8 @@ type FichaArtesania = {
   sala: string;
   imagenUrl?: string;
   piezaAR?: PiezaAR;
+  visible: boolean;
+  visitas: number;
 };
 
 type Favorito = {
@@ -214,54 +223,221 @@ function VistaArtesania({
   );
 }
 
+function leerFichas(
+  documentos: { id: string; data(): Record<string, unknown> }[],
+): FichaArtesania[] {
+  return documentos.flatMap(documento => {
+    const datos = documento.data();
+    const nombre = typeof datos.nombre === 'string' ? datos.nombre.trim() : '';
+
+    if (!nombre) {
+      return [];
+    }
+
+    const sala =
+      typeof datos.sala === 'number'
+        ? 'Sala ' + datos.sala
+        : typeof datos.sala === 'string'
+        ? datos.sala.trim()
+        : '';
+
+    const numeroSala = /^(?:sala\s*)?(\d+)$/i.exec(sala)?.[1];
+
+    return [
+      {
+        id: documento.id,
+        nombre,
+        visible: datos.visible === true,
+        visitas: typeof datos.visitas === 'number' ? datos.visitas : 0,
+        piezaAR: identificarPiezaAR(documento.id, nombre),
+        imagenUrl:
+          typeof datos.imagenUrl === 'string' &&
+          /^https:\/\//i.test(datos.imagenUrl.trim())
+            ? datos.imagenUrl.trim()
+            : undefined,
+        historia:
+          typeof datos.historia === 'string' ? datos.historia.trim() : '',
+        sala: numeroSala
+          ? 'Sala ' + Number(numeroSala)
+          : sala || 'Sin sala asignada',
+      },
+    ];
+  });
+}
+
+function valoresDeSala(sala: number | string) {
+  const coincidencia = /^(?:sala\s*)?(\d+)$/i.exec(String(sala).trim());
+  if (!coincidencia) {
+    return [sala];
+  }
+
+  const numero = Number(coincidencia[1]);
+  return [
+    ...new Set([
+      sala,
+      numero,
+      String(numero),
+      'Sala ' + numero,
+      'sala ' + numero,
+      'SALA ' + numero,
+    ]),
+  ];
+}
+
+function PanelSala({ sesion }: { sesion: Sesion }) {
+  const [sala, setSala] = useState<string | number>();
+  const [estado, setEstado] = useState('Consultando tu sala…');
+
+  useEffect(() => {
+    return onSnapshot(
+      doc(getFirestore(), 'administradoresSala', sesion.uid),
+      { includeMetadataChanges: true },
+      documento => {
+        const asignada = documento.data()?.sala;
+        if (
+          (typeof asignada === 'string' && asignada.trim()) ||
+          (typeof asignada === 'number' &&
+            Number.isInteger(asignada) &&
+            asignada > 0)
+        ) {
+          setSala(asignada);
+          setEstado('');
+        } else {
+          setSala(undefined);
+          setEstado(
+            documento.metadata.fromCache
+              ? 'Conéctate a internet para consultar tu asignación de sala.'
+              : 'Tu cuenta aún no tiene una sala asignada.',
+          );
+        }
+      },
+      () => {
+        setSala(undefined);
+        setEstado('No se pudo consultar tu sala.');
+      },
+    );
+  }, [sesion.uid]);
+
+  return (
+    <>
+      <View style={styles.introMuseo}>
+        <Text style={styles.tituloMuseo} accessibilityRole="header">
+          Administración de sala
+        </Text>
+        {sala !== undefined ? (
+          <Text style={styles.textoMuseo}>
+            {/^(?:sala\s*)?\d+$/i.test(String(sala))
+              ? 'Sala ' + Number(String(sala).replace(/^sala\s*/i, ''))
+              : sala}
+          </Text>
+        ) : null}
+      </View>
+      {sala === undefined ? (
+        <Text style={styles.texto}>{estado}</Text>
+      ) : (
+        <ArtesaniasAdministradas key={String(sala)} sala={sala} />
+      )}
+    </>
+  );
+}
+
+function ArtesaniasAdministradas({ sala }: { sala: number | string }) {
+  const [piezas, setPiezas] = useState<FichaArtesania[]>([]);
+  const [estado, setEstado] = useState('Cargando artesanías…');
+  const [pendientes, setPendientes] = useState<string[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    return onSnapshot(
+      query(
+        collection(getFirestore(), 'artesanias'),
+        where('sala', 'in', valoresDeSala(sala)),
+      ),
+      { includeMetadataChanges: true },
+      snapshot => {
+        const fichas = leerFichas(snapshot.docs);
+        setPiezas(
+          fichas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+        );
+        setEstado(fichas.length ? '' : 'No hay artesanías en esta sala.');
+      },
+      () => {
+        setPiezas([]);
+        setEstado('No se pudieron consultar las artesanías de esta sala.');
+      },
+    );
+  }, [sala]);
+
+  async function cambiarVisibilidad(id: string, visible: boolean) {
+    setError('');
+    setPendientes(ids => [...ids, id]);
+    try {
+      await updateDoc(doc(getFirestore(), 'artesanias', id), { visible });
+    } catch {
+      setError('No se pudo guardar la visibilidad. Inténtalo de nuevo.');
+    } finally {
+      setPendientes(ids => ids.filter(pendiente => pendiente !== id));
+    }
+  }
+
+  return (
+    <>
+      {estado ? <Text style={styles.texto}>{estado}</Text> : null}
+      {error ? (
+        <Text style={styles.error} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
+      {piezas.map(pieza => {
+        const pendiente = pendientes.includes(pieza.id);
+        return (
+          <View key={pieza.id} style={styles.plano}>
+            <Text style={styles.tituloSala} accessibilityRole="header">
+              {pieza.nombre}
+            </Text>
+            <Text style={styles.texto}>
+              {pieza.visitas} {pieza.visitas === 1 ? 'visita' : 'visitas'}
+            </Text>
+            <View style={styles.filaPieza}>
+              <Text style={styles.nombrePieza}>
+                {pieza.visible ? 'Visible para visitantes' : 'Oculta'}
+              </Text>
+              <Switch
+                accessibilityLabel={'Mostrar ' + pieza.nombre + ' a visitantes'}
+                value={pieza.visible}
+                disabled={pendiente}
+                onValueChange={visible => cambiarVisibilidad(pieza.id, visible)}
+                trackColor={{ false: '#BBAAA0', true: '#BA6C87' }}
+                thumbColor={pieza.visible ? COLOR_BOTON : '#FFF8EB'}
+              />
+            </View>
+            {pendiente ? (
+              <Text style={styles.texto}>Pendiente de sincronizar</Text>
+            ) : null}
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
 function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
   const [artesanias, setArtesanias] = useState<FichaArtesania[]>([]);
   const [estadoCatalogo, setEstadoCatalogo] = useState('Cargando artesanías…');
   const [idSeleccionado, setIdSeleccionado] = useState<string | null>(null);
+  const [errorVisita, setErrorVisita] = useState<string>();
 
   useEffect(() => {
-    const catalogo = collection(getFirestore(), 'artesanias');
+    const catalogo = query(
+      collection(getFirestore(), 'artesanias'),
+      where('visible', '==', true),
+    );
 
     return onSnapshot(
       catalogo,
       { includeMetadataChanges: true },
       snapshot => {
-        const piezas = snapshot.docs.flatMap(documento => {
-          const datos = documento.data();
-          const nombre =
-            typeof datos.nombre === 'string' ? datos.nombre.trim() : '';
-
-          if (!nombre) {
-            return [];
-          }
-
-          const sala =
-            typeof datos.sala === 'number'
-              ? 'Sala ' + datos.sala
-              : typeof datos.sala === 'string'
-              ? datos.sala.trim()
-              : '';
-
-          const numeroSala = /^(?:sala\s*)?(\d+)$/i.exec(sala)?.[1];
-
-          return [
-            {
-              id: documento.id,
-              nombre,
-              piezaAR: identificarPiezaAR(documento.id, nombre),
-              imagenUrl:
-                typeof datos.imagenUrl === 'string' &&
-                /^https:\/\//i.test(datos.imagenUrl.trim())
-                  ? datos.imagenUrl.trim()
-                  : undefined,
-              historia:
-                typeof datos.historia === 'string' ? datos.historia.trim() : '',
-              sala: numeroSala
-                ? 'Sala ' + Number(numeroSala)
-                : sala || 'Sin sala asignada',
-            },
-          ];
-        });
+        const piezas = leerFichas(snapshot.docs);
 
         setArtesanias(piezas);
         setEstadoCatalogo(
@@ -274,10 +450,22 @@ function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
       },
       error => {
         console.warn('Error al leer el catálogo:', error.message);
+        setArtesanias([]);
         setEstadoCatalogo('No se pudo consultar el catálogo.');
       },
     );
   }, []);
+
+  function abrirFicha(pieza: FichaArtesania) {
+    setErrorVisita(undefined);
+    setIdSeleccionado(pieza.id);
+    updateDoc(doc(getFirestore(), 'artesanias', pieza.id), {
+      visitas: increment(1),
+    }).catch(error => {
+      console.warn('Error al registrar la visita:', pieza.id, error);
+      setErrorVisita(pieza.id);
+    });
+  }
 
   if (idSeleccionado) {
     const ficha = artesanias.find(pieza => pieza.id === idSeleccionado);
@@ -289,7 +477,14 @@ function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
           onPress={() => setIdSeleccionado(null)}
         />
         {ficha ? (
-          <VistaArtesania key={ficha.id} uid={sesion.uid} ficha={ficha} />
+          <>
+            {errorVisita === ficha.id ? (
+              <Text style={styles.error} accessibilityLiveRegion="polite">
+                No se pudo guardar esta visita.
+              </Text>
+            ) : null}
+            <VistaArtesania key={ficha.id} uid={sesion.uid} ficha={ficha} />
+          </>
         ) : (
           <Text style={styles.texto}>Esta ficha ya no está disponible.</Text>
         )}
@@ -336,7 +531,7 @@ function RecorridoMuseo({ sesion }: { sesion: Sesion }) {
                   accessibilityLabel={pieza.nombre}
                   android_ripple={{ color: '#F2DFE2' }}
                   style={styles.filaPieza}
-                  onPress={() => setIdSeleccionado(pieza.id)}
+                  onPress={() => abrirFicha(pieza)}
                 >
                   <Text style={styles.nombrePieza}>{pieza.nombre}</Text>
                   <Text style={styles.flechaPieza} accessible={false}>
@@ -391,6 +586,10 @@ function PantallaBarro3D() {
 
     if (!email || !contrasena) {
       setMensaje('Escribe tu correo y contraseña.');
+      return;
+    }
+    if (registro && esCorreoDeSala(email)) {
+      setMensaje('Las cuentas de sala se habilitan desde Firebase.');
       return;
     }
     if (registro && contrasena.length < 6) {
@@ -537,7 +736,11 @@ function PantallaBarro3D() {
         {iniciando ? (
           <ActivityIndicator color={COLOR_BOTON} />
         ) : sesion ? (
-          <RecorridoMuseo key={sesion.uid} sesion={sesion} />
+          esCorreoDeSala(sesion.correo) ? (
+            <PanelSala key={sesion.uid} sesion={sesion} />
+          ) : (
+            <RecorridoMuseo key={sesion.uid} sesion={sesion} />
+          )
         ) : (
           <>
             <Text style={styles.subtitulo}>

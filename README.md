@@ -95,3 +95,13 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## Administración por sala
+
+1. En Firestore, agrega `visible` de tipo booleano con valor `true` a cada documento de `artesanias` que deba aparecer en el catálogo. Las piezas sin ese campo estarán ocultas hasta que se publiquen. El campo numérico `visitas` empieza en cero y se crea al abrir la ficha por primera vez.
+2. En Firebase Authentication, crea el usuario de correo y contraseña con dominio `@adminsala.com`. Copia su UID.
+3. En Firestore, crea el documento `administradoresSala/{uid}` con el campo `sala`. Para salas numeradas se aceptan el número (por ejemplo `1`), el texto `1` y las variantes `Sala 1`, `sala 1` y `SALA 1`. Para salas con nombre, usa el valor exacto de las artesanías.
+4. En Firestore → Reglas, publica las reglas de `firestore.rules`. Si la consola tiene reglas adicionales de otras funciones del proyecto, consérvalas. Reemplaza los permisos amplios de `artesanias`, ya que un permiso de lectura sin filtro también daría acceso a piezas ocultas.
+5. Entra en la app con un visitante y abre una ficha. Entra con la cuenta de sala y verifica que subió una visita. Oculta la pieza y comprueba desde el catálogo del visitante, con internet, que desapareció. Vuelve a publicarla para comprobar que reaparece.
+
+Las visitas cuentan aperturas de la ficha, incluidas visitas repetidas. Firestore encola los incrementos sin conexión y los sincroniza al volver a tener internet si la pieza sigue publicada. La versión del catálogo anterior a este cambio debe actualizarse para usar la nueva consulta por visibilidad.
